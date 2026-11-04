@@ -35,7 +35,6 @@ namespace BetterMissCounter
         [OnStart]
         public void OnApplicationStart()
         {
-            Plugin.Log.Info("meow");
 
         }
 
