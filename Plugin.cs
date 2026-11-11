@@ -5,7 +5,7 @@ using TMPro;
 using BS_Utils.Gameplay;
 using Zenject;
 using System;
-using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using UnityEngine;
 using System.Threading;
@@ -14,6 +14,7 @@ using IPA.Utilities.Async;
 using IPA.Config.Stores;
 using System.Web;
 using System.Runtime.CompilerServices;
+using Newtonsoft.Json;
 
 [assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
 namespace BetterMissCounter
@@ -162,74 +163,145 @@ namespace BetterMissCounter
             }
         }
 
-        static string[] GetStringsBetweenStrings(string str, string start, string end)
+        private sealed class StrictCountConverter : JsonConverter
         {
-            List<string> list = new List<string>();
-            for (int found = str.IndexOf(start); found > 0; found = str.IndexOf(start, found + 1))
+            public override bool CanConvert(Type objectType) => objectType == typeof(int?);
+            public override bool CanWrite => false;
+
+            public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
             {
-                int startIndex = found + start.Length;
-                int endIndex = str.IndexOf(end, startIndex);
-                endIndex = endIndex != -1 ? endIndex : str.IndexOf("\n", startIndex);
-                list.Add(str.Substring(startIndex, endIndex - startIndex));
+                if (reader.TokenType == JsonToken.Null) return null;
+                if (reader.TokenType != JsonToken.Integer ||
+                    !int.TryParse(Convert.ToString(reader.Value, CultureInfo.InvariantCulture), NumberStyles.AllowLeadingSign,
+                        CultureInfo.InvariantCulture, out int value) || value < 0)
+                    throw new JsonSerializationException("Expected a nonnegative 32-bit integer at " + reader.Path + ".");
+                return value;
             }
-            return list.ToArray();
+
+            public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+                => throw new NotSupportedException();
+        }
+
+        private class MissCounts
+        {
+            [JsonProperty("missedNotes"), JsonConverter(typeof(StrictCountConverter))]
+            public int? MissedNotes { get; set; }
+
+            [JsonProperty("badCuts"), JsonConverter(typeof(StrictCountConverter))]
+            public int? BadCuts { get; set; }
+        }
+
+        private sealed class ScoreSaberPlayer
+        {
+            [JsonProperty("id")]
+            public string Id { get; set; }
+        }
+
+        private sealed class ScoreSaberScore : MissCounts
+        {
+            [JsonProperty("leaderboardPlayerInfo")]
+            public ScoreSaberPlayer Player { get; set; }
+        }
+
+        private sealed class ScoreSaberMetadata
+        {
+            [JsonProperty("total"), JsonConverter(typeof(StrictCountConverter))]
+            public int? Total { get; set; }
+
+            [JsonProperty("itemsPerPage"), JsonConverter(typeof(StrictCountConverter))]
+            public int? ItemsPerPage { get; set; }
+        }
+
+        private sealed class ScoreSaberResponse
+        {
+            [JsonProperty("scores")]
+            public ScoreSaberScore[] Scores { get; set; }
+
+            [JsonProperty("metadata")]
+            public ScoreSaberMetadata Metadata { get; set; }
+        }
+
+        private static int GetTotalMisses(MissCounts score)
+        {
+            if (score == null || !score.MissedNotes.HasValue || !score.BadCuts.HasValue)
+                throw new JsonSerializationException("Personal-best response is missing missedNotes or badCuts.");
+            return checked(score.MissedNotes.Value + score.BadCuts.Value);
+        }
+
+        private void ReportProviderFailure(string provider, Exception exception)
+        {
+            if (exception is WebException webException)
+            {
+                using (WebResponse response = webException.Response)
+                {
+                    if (destroyed) return;
+                    var httpResponse = response as HttpWebResponse;
+                    if (httpResponse?.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        Plugin.Log.Debug(provider + " has no personal-best score for this request (HTTP 404).");
+                        return;
+                    }
+                    string status = httpResponse == null ? string.Empty : "; HTTP " + (int)httpResponse.StatusCode;
+                    Plugin.Log.Warn(provider + " personal-best request failed: " + webException.Status + status + ".");
+                }
+                return;
+            }
+
+            if (!destroyed)
+                Plugin.Log.Warn(provider + " personal-best response could not be read: " + exception.Message);
         }
 
         public void ScoreSaberThread()
         {
-            WebClient client = new WebClient();
-            for (int page = 1; ; page++)
+            try
             {
-                try
+                using (WebClient client = new WebClient())
                 {
-                    string res = client.DownloadString("https://scoresaber.com/api/leaderboard/by-hash/" + levelHash + "/scores?page=" + page + "&difficulty=" + difficultyRank + "&gameMode=Solo" + characteristic + "&search=" + HttpUtility.UrlEncode(userName));
-
-                    String[] ids = GetStringsBetweenStrings(res, "\"id\": \"", "\"");
-                    String[] missedNotes = GetStringsBetweenStrings(res, "\"missedNotes\": ", ",");
-                    String[] badCuts = GetStringsBetweenStrings(res, "\"badCuts\": ", ",");
-
-                    String[] totalItems = GetStringsBetweenStrings(res, "\"total\": ", ",");
-                    String[] itemsPerPage = GetStringsBetweenStrings(res, "\"itemsPerPage\": ", ",");
-
-                    for (int i = 0; i < ids.Length; i++)
+                    int lastPage = int.MaxValue;
+                    for (int page = 1; !destroyed; page++)
                     {
-                        if(ids[i] == userID)
-                        {
-                            int totalMisses = Int32.Parse(missedNotes[i]) + Int32.Parse(badCuts[i]);
-                            PublishPersonalBest(totalMisses);
-                            return;
-                        }
-                    }
+                        string res = client.DownloadString("https://scoresaber.com/api/leaderboard/by-hash/" + levelHash + "/scores?page=" + page + "&difficulty=" + difficultyRank + "&gameMode=Solo" + characteristic + "&search=" + HttpUtility.UrlEncode(userName));
+                        var response = JsonConvert.DeserializeObject<ScoreSaberResponse>(res);
+                        if (response?.Scores == null)
+                            throw new JsonSerializationException("ScoreSaber response is missing its scores array.");
+                        if (response.Scores.Length == 0) return;
 
-                    if (page == ((Int32.Parse(totalItems[0]) - 1) / Int32.Parse(itemsPerPage[0]) + 1))
-                        return;
-                }
-                catch
-                {
-                    return;
+                        foreach (var score in response.Scores)
+                        {
+                            if (string.IsNullOrEmpty(score?.Player?.Id))
+                                throw new JsonSerializationException("ScoreSaber score is missing leaderboardPlayerInfo.id.");
+                            if (score.Player.Id == userID)
+                            {
+                                PublishPersonalBest(GetTotalMisses(score));
+                                return;
+                            }
+                        }
+
+                        var metadata = response.Metadata;
+                        if (metadata == null || !metadata.Total.HasValue || !metadata.ItemsPerPage.HasValue ||
+                            metadata.ItemsPerPage.Value == 0 || metadata.Total.Value == 0)
+                            throw new JsonSerializationException("ScoreSaber response has invalid pagination metadata.");
+                        int pageCount = (metadata.Total.Value - 1) / metadata.ItemsPerPage.Value + 1;
+                        lastPage = Math.Min(lastPage, pageCount);
+                        if (page >= lastPage) return;
+                    }
                 }
             }
+            catch (Exception exception) { ReportProviderFailure("ScoreSaber", exception); }
         }
 
         public void BeatLeaderThread()
         {
-            WebClient client = new WebClient();
             try
             {
-                string res = client.DownloadString("https://api.beatleader.xyz/score/" + userID + "/" + levelHash + "/" + difficulty + "/" + characteristic);
-                String[] missedNotes = GetStringsBetweenStrings(res, "\"missedNotes\":", ",");
-                String[] badCuts = GetStringsBetweenStrings(res, "\"badCuts\":", ",");
-                if(missedNotes.Length > 0)
+                if (destroyed) return;
+                using (WebClient client = new WebClient())
                 {
-                    int totalMisses = Int32.Parse(missedNotes[0]) + Int32.Parse(badCuts[0]);
-                    PublishPersonalBest(totalMisses);
-                    return;
+                    string res = client.DownloadString("https://api.beatleader.xyz/score/" + userID + "/" + levelHash + "/" + difficulty + "/" + characteristic);
+                    PublishPersonalBest(GetTotalMisses(JsonConvert.DeserializeObject<MissCounts>(res)));
                 }
             }
-            catch
-            {
-                return;
-            }
+            catch (Exception exception) { ReportProviderFailure("BeatLeader", exception); }
         }
 
         public override void CounterDestroy()
