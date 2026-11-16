@@ -1,10 +1,10 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
   <PropertyGroup>
     <ImportBSMTTargets>true</ImportBSMTTargets>
     <BSMTProjectType>BSIPA</BSMTProjectType>
-    <GameDirectory>D:\BSManager\BSInstances\1.45.1</GameDirectory>
+    <GameDirectory Condition="'$(GameDirectory)' == ''">D:\BSManager\BSInstances\1.46.0</GameDirectory>
     <CopyPDB>false</CopyPDB>
     <DisableCopyToGame>false</DisableCopyToGame>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -14,7 +14,9 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>BetterMissCounter</RootNamespace>
     <AssemblyName>BetterMissCounter</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <TargetFramework>net48</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
     <TargetFrameworkProfile />
@@ -153,6 +155,21 @@
   <ItemGroup>
     <PackageReference Include="BeatSaberModdingTools.Tasks" Version="2.0.0-beta7" PrivateAssets="all" IncludeAssets="build;contentfiles;analyzers;buildtransitive" />
   </ItemGroup>
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Import Project="BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll') OR Exists('$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll')" />
+  <PropertyGroup>
+    <GameVersion Condition="'$(GameVersion)' == ''">1.46.0</GameVersion>
+    <LegatoSourceVersion>1.45.3</LegatoSourceVersion>
+    <LegatoTargetVersion Condition="'$(LegatoTargetVersion)' == ''">$(GameVersion)</LegatoTargetVersion>
+    <LegatoReferenceRoot>$(GameDirectory)</LegatoReferenceRoot>
+    <OutputPath>bin\$(LegatoTargetVersion)\$(Configuration)\</OutputPath>
+    <LegatoEnableBeatmapKeys>true</LegatoEnableBeatmapKeys>
+    <LegatoEnablePolyfills>false</LegatoEnablePolyfills>
+    <LegatoEnableAutoAdapters>false</LegatoEnableAutoAdapters>
+    <LangVersion>latest</LangVersion>
+    <LegatoManifestFile>manifest.json</LegatoManifestFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LegatoBS" Version="0.1.2-local.26" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

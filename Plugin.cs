@@ -1,4 +1,4 @@
-﻿using IPA;
+using IPA;
 using IPALogger = IPA.Logging.Logger;
 using CountersPlus.Counters.Interfaces;
 using TMPro;
@@ -113,7 +113,7 @@ namespace BetterMissCounter
             if (beatmap.levelID.IndexOf("custom_level_") != -1) {
                 difficultyRank = GetDifficultyRank(beatmapKey.difficulty);
                 difficulty = beatmapKey.difficulty.SerializedName();
-                characteristic = beatmapKey.characteristic.SerializedName();
+                characteristic = Legato.BeatmapKeyExtensions.CharacteristicSerializedName(beatmapKey);
                 levelHash = beatmap.levelID.Substring(13);
                 _ = LoadPersonalBestsAsync();
             }
