@@ -60,7 +60,6 @@
     <Reference Include="System.Web" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
     <Reference Include="System.Net.Http" />
@@ -162,6 +161,7 @@
     <LegatoReferenceRoot>$(GameDirectory)</LegatoReferenceRoot>
     <OutputPath>bin\$(LegatoTargetVersion)\$(Configuration)\</OutputPath>
     <LegatoEnableBeatmapKeys>true</LegatoEnableBeatmapKeys>
+    <LegatoEnableCounterGameplay>true</LegatoEnableCounterGameplay>
     <LegatoEnablePolyfills>false</LegatoEnablePolyfills>
     <LegatoEnableNativeTypeAliases>true</LegatoEnableNativeTypeAliases>
     <LegatoEnableNativeBeatmapAliases>true</LegatoEnableNativeBeatmapAliases>
@@ -170,7 +170,7 @@
     <LegatoManifestFile>manifest.json</LegatoManifestFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-local.162" PrivateAssets="all" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-local.164" PrivateAssets="all" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Import Project="BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll') OR Exists('$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll')" />

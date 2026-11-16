@@ -107,8 +107,8 @@ namespace BetterMissCounter
             bottomText.fontSize = 2f;
             bottomText.color = TestConfig.Instance.BottomColor;
 
-            BeatmapKey beatmapKey = data.beatmapKey;
-            BeatmapLevel beatmap = data.beatmapLevel;
+            BeatmapKey beatmapKey = Legato.Gameplay.GameplaySceneAccess.Key(data);
+            BeatmapLevel beatmap = Legato.Gameplay.GameplaySceneAccess.Level(data);
 
             if (beatmap.levelID.IndexOf("custom_level_") != -1) {
                 difficultyRank = GetDifficultyRank(beatmapKey.difficulty);
