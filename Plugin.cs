@@ -125,7 +125,11 @@ namespace BetterMissCounter
             {
                 var user = await GetUserInfo.GetUserAsync();
                 if (destroyed || user == null) return;
+#if LEGATO_BEFORE_MULTIPLAYER
+                userID = user.userId;
+#else
                 userID = user.platformUserId;
+#endif
                 userName = user.userName;
                 if (TestConfig.Instance.UseScoreSaber)
                 {
@@ -325,13 +329,20 @@ namespace BetterMissCounter
 
         public void OnNoteCut(NoteData data, NoteCutInfo info)
         {
-            if (!info.allIsOK && data.colorType != ColorType.None) UpdateCount(1);
+            if (!info.allIsOK && CountsTowardMissTotal(data)) UpdateCount(1);
         }
 
         public void OnNoteMiss(NoteData data)
         {
-            if (data.colorType != ColorType.None) UpdateCount(1);
+            if (CountsTowardMissTotal(data)) UpdateCount(1);
         }
+
+        private static bool CountsTowardMissTotal(NoteData data) =>
+#if LEGATO_BEFORE_MULTIPLAYER
+            Legato.Gameplay.NoteScoring.Kind(data) == Legato.Gameplay.NoteScoringKind.Normal;
+#else
+            data.colorType != ColorType.None;
+#endif
 
         public void UpdateCount(int add = 0)
         {
