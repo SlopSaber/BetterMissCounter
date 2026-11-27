@@ -170,8 +170,19 @@
     <LegatoManifestFile>manifest.json</LegatoManifestFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.22" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' != '1.11.1'" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.22" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' != '1.11.1' AND '$(LegatoTargetVersion)' != '0.11.2'" />
     <PackageReference Include="LegatoBS" Version="0.1.2-chaos.124" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' == '1.11.1'" />
+    <PackageReference Include="LegatoBS" Version="0.1.2-chaos.296" PrivateAssets="all" Condition="'$(LegatoTargetVersion)' == '0.11.2'" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(LegatoTargetVersion)' == '0.11.2'">
+    <DefineConstants>$(DefineConstants);LEGATO_BEFORE_MULTIPLAYER</DefineConstants>
+    <LegatoEnableBeatmapKeys>false</LegatoEnableBeatmapKeys>
+    <LegatoEnableCounterGameplay>false</LegatoEnableCounterGameplay>
+    <LegatoEnableNativeBeatmapAliases>false</LegatoEnableNativeBeatmapAliases>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LegatoTargetVersion)' == '0.11.2'">
+    <Reference Remove="PlatformUserModel;DataModels;Main;BGLib.AppFlow;HMLib;HMUI;Unity.TextMeshPro;UnityEngine.UIElementsModule;BeatmapCore;GameplayCore" />
+    <Reference Include="TextMeshPro-1.0.55.2017.1.0b12" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\TextMeshPro-1.0.55.2017.1.0b12.dll" Private="false" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
   <Import Project="BSIPA.Layout.targets" Condition="Exists('$(GameDirectory)\IPA\Data\Managed\IPA.Loader.dll') OR Exists('$(BeatSaberDir)\IPA\Data\Managed\IPA.Loader.dll')" />

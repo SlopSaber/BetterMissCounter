@@ -15,6 +15,10 @@ using IPA.Config.Stores;
 using System.Web;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
+#if LEGATO_EARLY_STANDARD_MAPS
+using GameplayCoreSceneSetupData = MainGameSceneSetupData;
+using BeatmapDifficulty = LevelDifficulty;
+#endif
 
 [assembly: InternalsVisibleTo(GeneratedStore.AssemblyVisibilityTarget)]
 namespace BetterMissCounter
@@ -107,6 +111,24 @@ namespace BetterMissCounter
             bottomText.fontSize = 2f;
             bottomText.color = TestConfig.Instance.BottomColor;
 
+#if LEGATO_EARLY_STANDARD_MAPS
+            IStandardLevelDifficultyBeatmap beatmap = data.difficultyLevel;
+            var collections = Type.GetType("SongCore.Collections, SongCore", false);
+            var getHash = collections?.GetMethod("GetCustomLevelHash", new[] { typeof(string) });
+            levelHash = getHash?.Invoke(null, new object[] { beatmap.level.levelID }) as string;
+            if (!string.IsNullOrEmpty(levelHash))
+            {
+                difficultyRank = GetDifficultyRank(beatmap.difficulty);
+                difficulty = beatmap.difficulty.ToString();
+                characteristic = data.gameplayMode switch
+                {
+                    GameplayMode.SoloOneSaber => "OneSaber",
+                    GameplayMode.SoloNoArrows => "NoArrows",
+                    _ => "Standard"
+                };
+                _ = LoadPersonalBestsAsync();
+            }
+#else
             BeatmapKey beatmapKey = Legato.Gameplay.GameplaySceneAccess.Key(data);
             BeatmapLevel beatmap = Legato.Gameplay.GameplaySceneAccess.Level(data);
 
@@ -117,6 +139,7 @@ namespace BetterMissCounter
                 levelHash = beatmap.levelID.Substring(13);
                 _ = LoadPersonalBestsAsync();
             }
+#endif
         }
 
         private async Task LoadPersonalBestsAsync()
@@ -338,7 +361,9 @@ namespace BetterMissCounter
         }
 
         private static bool CountsTowardMissTotal(NoteData data) =>
-#if LEGATO_BEFORE_MULTIPLAYER
+#if LEGATO_EARLY_STANDARD_MAPS
+            data.noteType is NoteType.NoteA or NoteType.NoteB;
+#elif LEGATO_BEFORE_MULTIPLAYER
             Legato.Gameplay.NoteScoring.Kind(data) == Legato.Gameplay.NoteScoringKind.Normal;
 #else
             data.colorType != ColorType.None;
